@@ -137,6 +137,7 @@ table {
     --border: #000000;
     --grid-margin: 50px;
     --grid-gutter: 25px;
+    --case-image-gap: 16px;
 }
 
 /* scroll */
@@ -505,7 +506,7 @@ em {
 }
 
 .case-media-large, .case-image-grid {
-   margin-bottom: 14px;
+    margin-bottom: var(--case-image-gap);
 }
 
 .case-media-large {
@@ -518,6 +519,17 @@ em {
     display: block;
     aspect-ratio: auto; /* overrides any fixed ratio set elsewhere */
     object-fit: unset;  /* remove if object-fit was being used for cropping */
+}
+
+.postcard-generator {
+    display: block;
+    width: 100%;
+    /* The generator switches to 640px-wide controls above 940px. */
+    max-width: 940px;
+    margin-inline: auto;
+    height: clamp(540px, 80vh, 960px);
+    border: 0;
+    margin-bottom: 8px;
 }
 
 .case-intro {
@@ -612,9 +624,6 @@ em {
 
 .case-text-long {
     grid-column: 6 / 10;
-    display: flex;
-    flex-direction: column;
-    /* border: 1px solid red; */
 }
 
 .case-text-long p {
@@ -625,7 +634,7 @@ em {
     display: grid;
     grid-template-columns: var(--case-image-grid-columns, 1fr 1fr);
     align-items: start;
-    gap: 16px;
+    gap: var(--case-image-gap);
 }
 
 .case-media {
@@ -653,6 +662,15 @@ em {
     object-fit: contain;
 }
 
+.postcard-generator-preview {
+    overflow: hidden;
+}
+
+.postcard-generator-preview video {
+    width: 130%;
+    margin-left: -15%;
+}
+
 /* Two-up media uses the same uncropped, intrinsic sizing as large media. */
 .case-image-grid .case-media {
     min-width: 0;
@@ -677,6 +695,31 @@ em {
     object-fit: contain;
 }
 
+
+/* Tall image on the left, two stacked details on the right. */
+@media (width > 768px) {
+    .case-image-grid--triptych {
+        width: 100%;
+        aspect-ratio: 1.46;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+    }
+
+    .case-image-grid--triptych .case-media:first-child {
+        grid-row: span 2;
+    }
+
+    .case-image-grid--triptych .case-media {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .case-image-grid--triptych .case-media img {
+        height: 100%;
+        object-fit: cover;
+    }
+}
 
 /* ABOUT PAGE */
 .about-intro {
@@ -932,16 +975,18 @@ em {
 
     .project-topbar,
     .case-intro,
-    .case-text-row,
-    .case-image-grid {
+    .case-text-row {
         display: block;
+    }
+
+    .case-image-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .case-description,
     .case-meta,
     .case-text-short,
-    .case-text-long,
-    .case-image-grid .case-media {
+    .case-text-long {
         margin-top: 16px;
     }
 
@@ -949,13 +994,7 @@ em {
 
   @media screen and (max-width: 900px) {
     .about-photo-grid {
-      display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .about-photo-grid .case-media {
-      margin-top: 0;
     }
   }
 
@@ -1318,4 +1357,8 @@ em {
 
 .project-row.is-active .list-name{
     padding-left:20px;
+}
+
+.project-row[data-project-path="project-pages/SFMusic.html"]:is(:hover, .is-active) .list-name {
+    white-space: nowrap;
 }

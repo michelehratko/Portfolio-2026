@@ -42,6 +42,35 @@ fetch(new URL("sidebar.html", includeScript.src))
   })
   .catch((error) => console.error("Could not load sidebar:", error));
 
+const postcardOrigin = "https://michelehratko.github.io";
+
+function sizePostcardGenerator() {
+  const frame = document.querySelector("iframe.postcard-generator");
+  if (!frame?.contentWindow) return;
+  // The generator uses 60% of this value and caps the postcard at 640px.
+  // Request the full preview in its two-column layout.
+  const sideBySide = frame.clientWidth > 760;
+  frame.contentWindow.postMessage({
+    type: "postcard-embed-size",
+    viewportHeight: sideBySide ? Math.ceil(640 / 0.6) : window.innerHeight
+  }, postcardOrigin);
+}
+
+// Capture iframe loads on both direct visits and in-page navigation.
+document.addEventListener("load", (event) => {
+  if (event.target.matches?.("iframe.postcard-generator")) sizePostcardGenerator();
+}, true);
+window.addEventListener("resize", sizePostcardGenerator);
+
+window.addEventListener("message", (event) => {
+  if (event.origin !== postcardOrigin || event.data?.type !== "postcard-embed-height") return;
+  const frame = document.querySelector("iframe.postcard-generator");
+  const height = event.data.height;
+  if (frame && event.source === frame.contentWindow && Number.isFinite(height) && height > 0) {
+    frame.style.height = `${Math.ceil(height)}px`;
+  }
+});
+
 function getAspectRatio(media) {
   const image = media.matches("img") ? media : media.querySelector("img");
   if (image?.naturalWidth && image.naturalHeight) {
@@ -84,8 +113,15 @@ function initializeCaseImageGrids(container = document) {
   });
 }
 
+let stopCaseVideos;
+
 function initializeCaseVideos(container = document) {
+  stopCaseVideos?.();
   const videos = container.querySelectorAll("video[data-autoplay]");
+  if (!videos.length) return;
+  const visible = new Set();
+  let preloadObserver;
+  let observer;
 
   videos.forEach((video) => {
     video.muted = true;
@@ -94,12 +130,12 @@ function initializeCaseVideos(container = document) {
   });
 
   if (window.matchMedia("(min-width: 768px)").matches && "IntersectionObserver" in window) {
-    const preloadObserver = new IntersectionObserver((entries, observer) => {
+    preloadObserver = new IntersectionObserver((entries, observer) => {
       entries.forEach(({ target: video, isIntersecting }) => {
         if (!isIntersecting) return;
 
         video.preload = "auto";
-        video.load();
+        // Calling load() here would cancel a pending play() request.
         observer.unobserve(video);
       });
     }, { rootMargin: "1000px 0px" });
@@ -107,24 +143,50 @@ function initializeCaseVideos(container = document) {
     videos.forEach((video) => preloadObserver.observe(video));
   }
 
-  const playVideo = (video) => {
-    Promise.resolve(video.play()).catch(() => {});
+  const playVideo = async (video, retry = true) => {
+    if (document.hidden || !visible.has(video) || !video.paused || video.controls) return;
+    try {
+      await video.play();
+    } catch (error) {
+      if (!visible.has(video) || document.hidden || !video.paused) return;
+      if (retry && error.name === "AbortError") {
+        requestAnimationFrame(() => playVideo(video, false));
+      } else {
+        video.controls = true;
+      }
+    }
+  };
+
+  const resumeVideos = () => visible.forEach(video => playVideo(video));
+  document.addEventListener("visibilitychange", resumeVideos);
+  window.addEventListener("pageshow", resumeVideos);
+  stopCaseVideos = () => {
+    observer?.disconnect();
+    preloadObserver?.disconnect();
+    document.removeEventListener("visibilitychange", resumeVideos);
+    window.removeEventListener("pageshow", resumeVideos);
+    visible.forEach(video => video.pause());
+    visible.clear();
+    stopCaseVideos = undefined;
   };
 
   if (!("IntersectionObserver" in window)) {
-    videos.forEach(playVideo);
+    videos.forEach(video => visible.add(video));
+    resumeVideos();
     return;
   }
 
-  const observer = new IntersectionObserver((entries) => {
+  observer = new IntersectionObserver((entries) => {
     entries.forEach(({ target: video, isIntersecting }) => {
       if (isIntersecting) {
+        visible.add(video);
         playVideo(video);
       } else {
+        visible.delete(video);
         video.pause();
       }
     });
-  }, { rootMargin: "200px 0px" });
+  });
 
   videos.forEach((video) => observer.observe(video));
 }
